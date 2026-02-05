@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Port Townsend Dad's Meetup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: linear-gradient(135deg, #1a365d 0%, #2d5a87 50%, #3d7ea6 100%);
+      min-height: 100vh;
+      color: #fff;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .logo {
+      font-size: 3rem;
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+    }
+
+    .tagline {
+      font-size: 1.1rem;
+      opacity: 0.9;
+      font-weight: 400;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 1rem;
+      padding: 1.5rem;
+      color: #1a365d;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+    }
+
+    .card h2 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #64748b;
+      margin-bottom: 0.75rem;
+      font-weight: 600;
+    }
+
+    .schedule {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .schedule-icon {
+      font-size: 2.5rem;
+    }
+
+    .schedule-details {
+      flex: 1;
+    }
+
+    .schedule-primary {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #1a365d;
+    }
+
+    .schedule-secondary {
+      font-size: 1.1rem;
+      color: #475569;
+    }
+
+    .location {
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+    }
+
+    .location-icon {
+      font-size: 2.5rem;
+    }
+
+    .location-details {
+      flex: 1;
+    }
+
+    .location-name {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #1a365d;
+    }
+
+    .location-address {
+      font-size: 1rem;
+      color: #475569;
+      margin-bottom: 0.5rem;
+    }
+
+    .location-note {
+      font-size: 0.95rem;
+      color: #64748b;
+      font-style: italic;
+    }
+
+    .map-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+      padding: 0.5rem 1rem;
+      background: #1a365d;
+      color: #fff;
+      text-decoration: none;
+      border-radius: 0.5rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+
+    .map-link:hover {
+      background: #2d5a87;
+    }
+
+    .next-meetup {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: #fff;
+    }
+
+    .next-meetup h2 {
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    .next-date {
+      font-size: 1.6rem;
+      font-weight: 700;
+    }
+
+    .about {
+      flex: 1;
+    }
+
+    .about p {
+      line-height: 1.6;
+      margin-bottom: 1rem;
+    }
+
+    .about p:last-child {
+      margin-bottom: 0;
+    }
+
+    footer {
+      text-align: center;
+      padding: 1.5rem 0;
+      opacity: 0.8;
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 400px) {
+      h1 {
+        font-size: 1.6rem;
+      }
+
+      .schedule-primary,
+      .location-name,
+      .next-date {
+        font-size: 1.2rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">&#128104;&#8205;&#128103;</div>
+      <h1>Port Townsend Dad's Meetup</h1>
+      <p class="tagline">Dads connecting, kids playing</p>
+    </header>
+
+    <div class="card next-meetup">
+      <h2>Next Meetup</h2>
+      <div class="next-date" id="next-date">Loading...</div>
+    </div>
+
+    <div class="card">
+      <h2>When</h2>
+      <div class="schedule">
+        <div class="schedule-icon">&#128197;</div>
+        <div class="schedule-details">
+          <div class="schedule-primary">First Saturday of Every Month</div>
+          <div class="schedule-secondary">2:00 PM</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Where</h2>
+      <div class="location">
+        <div class="location-icon">&#128205;</div>
+        <div class="location-details">
+          <div class="location-name" id="location-name">Loading...</div>
+          <div class="location-address" id="location-address"></div>
+          <div class="location-note" id="location-note"></div>
+          <a href="#" id="map-link" class="map-link" target="_blank" rel="noopener">
+            &#127758; Open in Maps
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card about">
+      <h2>About</h2>
+      <p>
+        A casual monthly get-together for dads in the Port Townsend area.
+        Bring the kids, grab a coffee, and hang out with other local dads.
+      </p>
+      <p>
+        No sign-up required. Just show up! All dads and kids welcome.
+      </p>
+    </div>
+
+    <footer>
+      Port Townsend Dad's Meetup
+    </footer>
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    // Calculate next first Saturday
+    function getNextFirstSaturday() {
+      const now = new Date();
+      let year = now.getFullYear();
+      let month = now.getMonth();
+
+      // Find first Saturday of current month
+      let firstDay = new Date(year, month, 1);
+      let firstSaturday = new Date(year, month, 1 + (6 - firstDay.getDay() + 7) % 7);
+
+      // Set time to 2 PM
+      firstSaturday.setHours(14, 0, 0, 0);
+
+      // If it's already passed, get next month's first Saturday
+      if (now > firstSaturday) {
+        month++;
+        if (month > 11) {
+          month = 0;
+          year++;
+        }
+        firstDay = new Date(year, month, 1);
+        firstSaturday = new Date(year, month, 1 + (6 - firstDay.getDay() + 7) % 7);
+      }
+
+      return firstSaturday;
+    }
+
+    // Format date nicely
+    function formatDate(date) {
+      const options = { weekday: 'long', month: 'long', day: 'numeric' };
+      return date.toLocaleDateString('en-US', options);
+    }
+
+    // Initialize page
+    document.getElementById('next-date').textContent = formatDate(getNextFirstSaturday());
+    document.getElementById('location-name').textContent = MEETUP_CONFIG.locationName;
+    document.getElementById('location-address').textContent = MEETUP_CONFIG.address;
+    document.getElementById('location-note').textContent = MEETUP_CONFIG.meetingSpot;
+    document.getElementById('map-link').href =
+      'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(MEETUP_CONFIG.address);
+  </script>
+</body>
+</html>
