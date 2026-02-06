@@ -15,6 +15,8 @@ jobs:
 
       - name: Check if reminder should be sent and send emails
         env:
+          FORMSPREE_API_KEY: ${{ secrets.FORMSPREE_API_KEY }}
+          FORMSPREE_FORM_ID: ${{ secrets.FORMSPREE_FORM_ID }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
@@ -25,42 +27,66 @@ jobs:
           import json
           import smtplib
           import os
+          import re
           import sys
-          from datetime import datetime, timedelta
+          import urllib.request
+          import urllib.error
+          from datetime import datetime
           from email.mime.text import MIMEText
           from email.mime.multipart import MIMEMultipart
+          from calendar import monthcalendar
 
           def get_next_first_saturday():
               now = datetime.now()
               year = now.year
               month = now.month
 
-              # Find first Saturday of current month
-              from calendar import monthcalendar
               cal = monthcalendar(year, month)
-              # Saturday is index 5 in the week row
-              first_sat_day = None
-              for week in cal:
-                  if week[5] != 0:
-                      first_sat_day = week[5]
-                      break
-
+              first_sat_day = next(w[5] for w in cal if w[5] != 0)
               first_saturday = datetime(year, month, first_sat_day, 14, 0, 0)
 
-              # If it already passed, get next month
               if now > first_saturday:
                   month += 1
                   if month > 12:
                       month = 1
                       year += 1
                   cal = monthcalendar(year, month)
-                  for week in cal:
-                      if week[5] != 0:
-                          first_sat_day = week[5]
-                          break
+                  first_sat_day = next(w[5] for w in cal if w[5] != 0)
                   first_saturday = datetime(year, month, first_sat_day, 14, 0, 0)
 
               return first_saturday
+
+          def fetch_subscribers_from_formspree():
+              api_key = os.environ.get('FORMSPREE_API_KEY', '')
+              form_id = os.environ.get('FORMSPREE_FORM_ID', '')
+
+              if not api_key or not form_id:
+                  print("ERROR: FORMSPREE_API_KEY and FORMSPREE_FORM_ID secrets must be set.")
+                  sys.exit(1)
+
+              emails = set()
+              url = f"https://formspree.io/api/0/forms/{form_id}/submissions?limit=100"
+
+              while url:
+                  req = urllib.request.Request(url)
+                  req.add_header('Authorization', f'Bearer {api_key}')
+                  req.add_header('Accept', 'application/json')
+
+                  try:
+                      with urllib.request.urlopen(req) as resp:
+                          data = json.loads(resp.read().decode())
+                  except urllib.error.HTTPError as e:
+                      print(f"ERROR: Formspree API returned {e.code}: {e.read().decode()}")
+                      sys.exit(1)
+
+                  for submission in data.get('submissions', []):
+                      email = submission.get('email', '').strip().lower()
+                      if email:
+                          emails.add(email)
+
+                  url = data.get('next')
+
+              return list(emails)
 
           def main():
               next_meetup = get_next_first_saturday()
@@ -70,32 +96,26 @@ jobs:
               print(f"Next meetup: {next_meetup.strftime('%A, %B %d, %Y')} at 2:00 PM")
               print(f"Days until meetup: {days_until}")
 
-              # Send reminder 7 days before the meetup
               if days_until != 7:
                   print(f"Not 7 days out (it's {days_until} days away). No reminder needed today.")
                   sys.exit(0)
 
               print("It's 7 days before the meetup! Sending reminders...")
 
-              # Load subscribers
-              try:
-                  with open('subscribers.json', 'r') as f:
-                      subscribers = json.load(f)
-              except (FileNotFoundError, json.JSONDecodeError):
-                  print("No subscribers found.")
-                  sys.exit(0)
+              # Fetch subscribers from Formspree (never stored in repo)
+              subscribers = fetch_subscribers_from_formspree()
+              print(f"Found {len(subscribers)} subscriber(s) in Formspree.")
 
               if not subscribers:
-                  print("Subscriber list is empty.")
+                  print("No subscribers to email.")
                   sys.exit(0)
 
-              # Read config for location (parse from config.js)
+              # Read location from config.js
               location_name = "The Pourhouse"
               address = "2231 Washington St, Port Townsend, WA 98368"
               try:
                   with open('config.js', 'r') as f:
                       config_text = f.read()
-                  import re
                   name_match = re.search(r'locationName:\s*"([^"]*)"', config_text)
                   addr_match = re.search(r'address:\s*"([^"]*)"', config_text)
                   if name_match:
@@ -109,23 +129,20 @@ jobs:
               maps_url = f"https://www.google.com/maps/search/?api=1&query={address.replace(' ', '+')}"
 
               subject = f"Reminder: Dad's Meetup Next Saturday ({next_meetup.strftime('%B %d')})"
-              body = f"""Hey!
+              body = (
+                  f"Hey!\n\n"
+                  f"Just a friendly reminder \u2014 the Port Townsend Dad's Meetup is coming up next week!\n\n"
+                  f"When: {meetup_date} at 2:00 PM\n"
+                  f"Where: {location_name}\n"
+                  f"Address: {address}\n"
+                  f"Map: {maps_url}\n\n"
+                  f"No RSVP needed. Just show up!\n\n"
+                  f"See you there,\n"
+                  f"Port Townsend Dad's Meetup\n"
+                  f"https://ptdads.org\n"
+              )
 
-          Just a friendly reminder — the Port Townsend Dad's Meetup is coming up next week!
-
-          When: {meetup_date} at 2:00 PM
-          Where: {location_name}
-          Address: {address}
-          Map: {maps_url}
-
-          No RSVP needed. Just show up!
-
-          See you there,
-          Port Townsend Dad's Meetup
-          https://ptdads.org
-          """
-
-              # Send emails
+              # Send emails via SMTP
               smtp_host = os.environ.get('SMTP_HOST', '')
               smtp_port = int(os.environ.get('SMTP_PORT', '587'))
               smtp_user = os.environ.get('SMTP_USER', '')
