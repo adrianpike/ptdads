@@ -1,0 +1,172 @@
+name: Send Meetup Reminder
+
+on:
+  schedule:
+    # Run daily at 10:00 AM UTC (2:00 AM PST / 3:00 AM PDT)
+    - cron: '0 10 * * *'
+  workflow_dispatch: # Allow manual trigger for testing
+
+jobs:
+  send-reminder:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if reminder should be sent and send emails
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          FROM_EMAIL: ${{ secrets.FROM_EMAIL }}
+        run: |
+          cat << 'SCRIPT' > check_and_send.py
+          import json
+          import smtplib
+          import os
+          import sys
+          from datetime import datetime, timedelta
+          from email.mime.text import MIMEText
+          from email.mime.multipart import MIMEMultipart
+
+          def get_next_first_saturday():
+              now = datetime.now()
+              year = now.year
+              month = now.month
+
+              # Find first Saturday of current month
+              from calendar import monthcalendar
+              cal = monthcalendar(year, month)
+              # Saturday is index 5 in the week row
+              first_sat_day = None
+              for week in cal:
+                  if week[5] != 0:
+                      first_sat_day = week[5]
+                      break
+
+              first_saturday = datetime(year, month, first_sat_day, 14, 0, 0)
+
+              # If it already passed, get next month
+              if now > first_saturday:
+                  month += 1
+                  if month > 12:
+                      month = 1
+                      year += 1
+                  cal = monthcalendar(year, month)
+                  for week in cal:
+                      if week[5] != 0:
+                          first_sat_day = week[5]
+                          break
+                  first_saturday = datetime(year, month, first_sat_day, 14, 0, 0)
+
+              return first_saturday
+
+          def main():
+              next_meetup = get_next_first_saturday()
+              today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+              days_until = (next_meetup.replace(hour=0, minute=0, second=0, microsecond=0) - today).days
+
+              print(f"Next meetup: {next_meetup.strftime('%A, %B %d, %Y')} at 2:00 PM")
+              print(f"Days until meetup: {days_until}")
+
+              # Send reminder 7 days before the meetup
+              if days_until != 7:
+                  print(f"Not 7 days out (it's {days_until} days away). No reminder needed today.")
+                  sys.exit(0)
+
+              print("It's 7 days before the meetup! Sending reminders...")
+
+              # Load subscribers
+              try:
+                  with open('subscribers.json', 'r') as f:
+                      subscribers = json.load(f)
+              except (FileNotFoundError, json.JSONDecodeError):
+                  print("No subscribers found.")
+                  sys.exit(0)
+
+              if not subscribers:
+                  print("Subscriber list is empty.")
+                  sys.exit(0)
+
+              # Read config for location (parse from config.js)
+              location_name = "The Pourhouse"
+              address = "2231 Washington St, Port Townsend, WA 98368"
+              try:
+                  with open('config.js', 'r') as f:
+                      config_text = f.read()
+                  import re
+                  name_match = re.search(r'locationName:\s*"([^"]*)"', config_text)
+                  addr_match = re.search(r'address:\s*"([^"]*)"', config_text)
+                  if name_match:
+                      location_name = name_match.group(1)
+                  if addr_match:
+                      address = addr_match.group(1)
+              except FileNotFoundError:
+                  pass
+
+              meetup_date = next_meetup.strftime('%A, %B %d')
+              maps_url = f"https://www.google.com/maps/search/?api=1&query={address.replace(' ', '+')}"
+
+              subject = f"Reminder: Dad's Meetup Next Saturday ({next_meetup.strftime('%B %d')})"
+              body = f"""Hey!
+
+          Just a friendly reminder — the Port Townsend Dad's Meetup is coming up next week!
+
+          When: {meetup_date} at 2:00 PM
+          Where: {location_name}
+          Address: {address}
+          Map: {maps_url}
+
+          No RSVP needed. Just show up!
+
+          See you there,
+          Port Townsend Dad's Meetup
+          https://ptdads.org
+          """
+
+              # Send emails
+              smtp_host = os.environ.get('SMTP_HOST', '')
+              smtp_port = int(os.environ.get('SMTP_PORT', '587'))
+              smtp_user = os.environ.get('SMTP_USER', '')
+              smtp_pass = os.environ.get('SMTP_PASS', '')
+              from_email = os.environ.get('FROM_EMAIL', smtp_user)
+
+              if not smtp_host or not smtp_user or not smtp_pass:
+                  print("ERROR: SMTP credentials not configured. Set SMTP_HOST, SMTP_USER, and SMTP_PASS secrets.")
+                  sys.exit(1)
+
+              sent = 0
+              failed = 0
+
+              try:
+                  server = smtplib.SMTP(smtp_host, smtp_port)
+                  server.starttls()
+                  server.login(smtp_user, smtp_pass)
+
+                  for email in subscribers:
+                      try:
+                          msg = MIMEMultipart()
+                          msg['From'] = from_email
+                          msg['To'] = email
+                          msg['Subject'] = subject
+                          msg.attach(MIMEText(body, 'plain'))
+                          server.sendmail(from_email, email, msg.as_string())
+                          sent += 1
+                          print(f"Sent reminder to {email}")
+                      except Exception as e:
+                          failed += 1
+                          print(f"Failed to send to {email}: {e}")
+
+                  server.quit()
+              except Exception as e:
+                  print(f"SMTP connection error: {e}")
+                  sys.exit(1)
+
+              print(f"\nDone! Sent: {sent}, Failed: {failed}")
+
+          if __name__ == '__main__':
+              main()
+          SCRIPT
+
+          python3 check_and_send.py

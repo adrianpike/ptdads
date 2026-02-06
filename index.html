@@ -172,6 +172,62 @@
       margin-bottom: 0;
     }
 
+    .signup-form {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+
+    .signup-form input[type="email"] {
+      flex: 1;
+      padding: 0.65rem 0.75rem;
+      border: 2px solid #cbd5e1;
+      border-radius: 0.5rem;
+      font-family: 'Outfit', sans-serif;
+      font-size: 1rem;
+      color: #1a365d;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .signup-form input[type="email"]:focus {
+      border-color: #3d7ea6;
+    }
+
+    .signup-form button {
+      padding: 0.65rem 1.25rem;
+      background: #1a365d;
+      color: #fff;
+      border: none;
+      border-radius: 0.5rem;
+      font-family: 'Outfit', sans-serif;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+
+    .signup-form button:hover {
+      background: #2d5a87;
+    }
+
+    .signup-message {
+      margin-top: 0.5rem;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .signup-message.success {
+      color: #16a34a;
+      display: block;
+    }
+
+    .signup-message.error {
+      color: #dc2626;
+      display: block;
+    }
+
     footer {
       text-align: center;
       padding: 1.5rem 0;
@@ -240,6 +296,16 @@
       </p>
     </div>
 
+    <div class="card">
+      <h2>Get a Reminder</h2>
+      <p style="line-height: 1.6; margin-bottom: 0.25rem;">Sign up to get an email reminder the week before each meetup.</p>
+      <form class="signup-form" id="signup-form" action="https://formspree.io/f/{YOUR_FORM_ID}" method="POST">
+        <input type="email" name="email" placeholder="your@email.com" required>
+        <button type="submit">Sign Up</button>
+      </form>
+      <div class="signup-message" id="signup-message"></div>
+    </div>
+
     <footer>
       Port Townsend Dad's Meetup
     </footer>
@@ -287,6 +353,34 @@
     document.getElementById('location-note').textContent = MEETUP_CONFIG.meetingSpot;
     document.getElementById('map-link').href =
       'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(MEETUP_CONFIG.address);
+
+    // Handle signup form submission
+    var signupForm = document.getElementById('signup-form');
+    var signupMessage = document.getElementById('signup-message');
+
+    signupForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      var form = e.target;
+      var data = new FormData(form);
+
+      fetch(form.action, {
+        method: 'POST',
+        body: data,
+        headers: { 'Accept': 'application/json' }
+      }).then(function(response) {
+        if (response.ok) {
+          signupMessage.textContent = "You're signed up! We'll send you a reminder before each meetup.";
+          signupMessage.className = 'signup-message success';
+          form.reset();
+        } else {
+          signupMessage.textContent = 'Something went wrong. Please try again.';
+          signupMessage.className = 'signup-message error';
+        }
+      }).catch(function() {
+        signupMessage.textContent = 'Something went wrong. Please try again.';
+        signupMessage.className = 'signup-message error';
+      });
+    });
   </script>
 </body>
 </html>
